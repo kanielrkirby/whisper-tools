@@ -1,0 +1,50 @@
+name: whispeak
+version: 0.1.0
+maintainer: whispeak maintainers
+description: Dead-simple text-to-speech from clipboard using OpenAI TTS
+license: MIT
+homepage: https://github.com/kanielrkirby/whispeak
+
+depends:
+  - python3 >=3.12
+  - libportaudio2
+  - libnotify4
+
+recommends:
+  - xclip
+  - wl-clipboard
+
+contents:
+  - src: result/bin/whispeak
+    dst: /usr/bin/whispeak
+    file_info:
+      mode: 0755
+
+overrides:
+  deb:
+    depends:
+      - python3 (>= 3.12)
+      - libportaudio2
+      - libnotify4
+
+  rpm:
+    depends:
+      - python3 >= 3.12
+      - portaudio
+      - libnotify
+
+  apk:
+    depends:
+      - python3 >= 3.12
+      - portaudio
+      - libnotify
+
+  archlinux:
+    depends:
+      - python>=3.12
+      - portaudio
+      - libnotify
+
+scripts:
+  postinstall: ./scripts/postinstall.sh
+  preremove: ./scripts/preremove.sh

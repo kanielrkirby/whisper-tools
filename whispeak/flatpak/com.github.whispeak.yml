@@ -1,0 +1,35 @@
+app-id: com.github.whispeak
+runtime: org.freedesktop.Platform
+sdk: org.freedesktop.Sdk
+command: whispeak
+
+finish-args:
+  - --share=network
+  - --device=all
+  - --socket=pulseaudio
+  - --talk-name=org.freedesktop.Notifications
+  - --filesystem=home
+  - --filesystem=xdg-config/whispeak:create
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+
+modules:
+  - name: whispeak
+    buildsystem: simple
+    build-commands:
+      # Install the package and dependencies to /app
+      - pip3 install --prefix=/app --no-deps .
+      # Install dependencies
+      - pip3 install --prefix=/app openai python-dotenv sounddevice numpy pyperclip pynput
+      
+      # Install desktop file and metainfo
+      - install -D flatpak/com.github.whispeak.desktop /app/share/applications/com.github.whispeak.desktop
+      - install -Dm644 flatpak/com.github.whispeak.metainfo.xml /app/share/metainfo/com.github.whispeak.metainfo.xml
+
+    sources:
+      - type: dir
+        path: ..

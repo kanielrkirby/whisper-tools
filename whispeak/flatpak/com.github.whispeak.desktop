@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=whispeak
+Comment=Text-to-speech from clipboard using OpenAI TTS
+Exec=whispeak
+Icon=com.github.whispeak
+Type=Application
+Terminal=true
+Categories=Audio;Utility;
+Keywords=audio;speech;tts;clipboard;
