@@ -74,6 +74,11 @@ class Config:
 # Get your key from: https://platform.openai.com/api-keys
 OPENAI_API_KEY=""
 
+# Paste keybinding (default: shift+Insert on Linux/Windows, cmd+v on Mac)
+# Shift+Insert works in most terminals and GUI apps across platforms
+# Change this if needed: "ctrl+shift+v", "ctrl+v", etc.
+# WHISPASTE_PASTE_KEY="shift+Insert"
+
 # Hotkey Configuration (Vim-style: C=Ctrl, M=Alt, S=Shift)
 # Examples: C-M-space (Ctrl+Alt+Space), M-f9 (Alt+F9), C-S-v (Ctrl+Shift+V)
 # Set to "=" to disable

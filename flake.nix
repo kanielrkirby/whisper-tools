@@ -14,13 +14,13 @@
     in
     {
       packages = forAllSystems (pkgs: {
-        whispaste = whispaste.packages.${pkgs.system}.default or whispaste.defaultPackage.${pkgs.system};
-        whispeak = whispeak.packages.${pkgs.system}.default;
+        whispaste = whispaste.packages.${pkgs.stdenv.hostPlatform.system}.default or whispaste.defaultPackage.${pkgs.stdenv.hostPlatform.system};
+        whispeak = whispeak.packages.${pkgs.stdenv.hostPlatform.system}.default;
         default = pkgs.buildEnv {
           name = "whisper-tools";
           paths = [
-            (whispaste.packages.${pkgs.system}.default or whispaste.defaultPackage.${pkgs.system})
-            whispeak.packages.${pkgs.system}.default
+            (whispaste.packages.${pkgs.stdenv.hostPlatform.system}.default or whispaste.defaultPackage.${pkgs.stdenv.hostPlatform.system})
+            whispeak.packages.${pkgs.stdenv.hostPlatform.system}.default
           ];
         };
       });

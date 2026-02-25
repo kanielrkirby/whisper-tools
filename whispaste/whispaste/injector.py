@@ -1,91 +1,114 @@
 """
-Injector: Handles Input Simulation (Typing, Key Presses).
+Injector: Paste text via system clipboard.
 """
-import platform
+import subprocess
+import shutil
 import time
+import os
+import platform
 from .system import System
 from .clipboard import Clipboard
-from .utils import logged, WhispasteWarning, WhispasteError
+from .utils import WhispasteError, logged
 
 class Injector:
     @staticmethod
-    @logged("Paste Signal")
-    def send_paste_signal():
+    def _get_paste_key():
         """
-        Simulate paste from PRIMARY selection (X11) or clipboard (other systems).
-        Raises WhispasteWarning if all paste methods fail.
+        Get paste keybinding from env or use platform default.
+        Format: "ctrl+shift+v", "cmd+v", etc.
         """
-        # 1. X11 - Middle-click paste from PRIMARY (most compatible)
-        if System.run(['xdotool', 'click', '2']): return
+        # Check env var first
+        custom = os.environ.get('WHISPASTE_PASTE_KEY')
+        if custom:
+            return custom
         
-        # 2. X11 - Ctrl+V from clipboard (for apps that don't support PRIMARY)
-        if System.run(['xdotool', 'key', 'ctrl+v']): return
-        
-        # 3. Wayland - Ctrl+V from clipboard (most compatible)
-        if System.run(['wtype', '-M', 'ctrl', '-k', 'v', '-m', 'ctrl']): return
-        
-        # 4. Wayland - Shift+Insert from primary (fallback)
-        if System.run(['wtype', '-M', 'shift', '-k', 'Insert', '-m', 'shift']): return
-        
-        # 5. MacOS - Cmd+V pastes from clipboard
-        if System.run(['osascript', '-e', 'tell application "System Events" to keystroke "v" using command down']): return
-        
-        # 6. All methods failed
-        raise WhispasteWarning("All paste methods failed")
-
+        # Platform defaults
+        system = platform.system()
+        if system == 'Darwin':
+            return 'cmd+v'  # Cmd+V is standard on macOS
+        else:
+            return 'ctrl+shift+v'  # Ctrl+Shift+V pastes from clipboard
+    
     @staticmethod
-    @logged("Text Typing")
-    def type_string(text: str):
+    @logged("Paste Signal")
+    def paste():
         """
-        Simulate typing the string character by character.
-        Raises WhispasteWarning if all typing methods fail.
+        Simulate paste keystroke.
+        Uses WHISPASTE_PASTE_KEY env var or platform default.
+        Raises WhispasteError if paste fails.
         """
-        # 1. Wayland
-        if System.run(['wtype', '--', text]): return
+        paste_key = Injector._get_paste_key()
         
-        # 2. Linux Daemon (ydotool)
-        if System.run(['ydotool', 'type', '--', text]): return
+        # X11 - xdotool
+        if shutil.which('xdotool'):
+            try:
+                subprocess.run(['xdotool', 'key', paste_key], timeout=2, check=True)
+                return
+            except (subprocess.SubprocessError, subprocess.TimeoutExpired):
+                pass
         
-        # 3. X11
-        if System.run(['xdotool', 'type', '--clearmodifiers', '--', text]): return
+        # Wayland - wtype (needs different format)
+        if shutil.which('wtype'):
+            try:
+                # Convert "shift+Insert" to wtype format: -M shift -k Insert -m shift
+                parts = paste_key.split('+')
+                if len(parts) == 2:
+                    modifier, key = parts
+                    subprocess.run(['wtype', '-M', modifier, '-k', key, '-m', modifier], 
+                                 timeout=2, check=True)
+                else:
+                    subprocess.run(['wtype', '-k', paste_key], timeout=2, check=True)
+                return
+            except (subprocess.SubprocessError, subprocess.TimeoutExpired):
+                pass
         
-        # 4. MacOS
-        if System.run(['osascript', '-e', f'tell app "System Events" to keystroke "{text}"']): return
+        # macOS - osascript
+        if shutil.which('osascript'):
+            try:
+                # Convert "cmd+v" to AppleScript format
+                if 'cmd' in paste_key.lower():
+                    key = paste_key.split('+')[-1]
+                    subprocess.run(['osascript', '-e', 
+                                  f'tell application "System Events" to keystroke "{key}" using command down'], 
+                                 timeout=2, check=True)
+                else:
+                    subprocess.run(['osascript', '-e', 
+                                  f'tell application "System Events" to keystroke "{paste_key}"'], 
+                                 timeout=2, check=True)
+                return
+            except (subprocess.SubprocessError, subprocess.TimeoutExpired):
+                pass
         
-        raise WhispasteWarning("All typing methods failed")
+        raise WhispasteError(f"Failed to simulate paste with key: {paste_key}")
 
     @staticmethod
     @logged("Text Insertion")
     def insert(text: str):
         """
-        Smart Insertion: Backup -> Copy to both clipboards -> Paste -> Restore -> Fallback to Type.
-        Uses both PRIMARY and system clipboard for maximum compatibility.
+        Insert text by: backup clipboard -> copy text -> paste -> restore clipboard.
+        The @logged decorator handles all error logging.
         """
-        # Step 1: Backup original clipboard and primary selection
-        original_clipboard = Clipboard.read_clipboard()
-        original_primary = Clipboard.read_primary()
+        # Step 1: Backup original clipboard (may raise if no clipboard tool)
+        try:
+            original = Clipboard.read()
+        except WhispasteError:
+            original = ""
         
         try:
-            # Step 2: Put transcribed text in BOTH PRIMARY and system clipboard
-            # This ensures compatibility with apps that don't support PRIMARY selection
-            Clipboard.write_primary(text)
-            Clipboard.write_clipboard(text)
-
-            # Step 2.5: Small delay to ensure clipboard operations complete
-            time.sleep(0.1)
-
-            # Step 3: Try to trigger a paste action (tries PRIMARY middle-click first, then Ctrl+V)
-            try:
-                Injector.send_paste_signal()
-                System.log("Paste successful")
-                System.notify("Done!")
-            except WhispasteWarning:
-                # Step 4: Fallback to typing (slower but reliable if paste fails)
-                System.log("Paste failed, falling back to typing")
-                Injector.type_string(text)
-                System.notify("Typed!")
+            # Step 2: Copy transcribed text to clipboard (may raise)
+            Clipboard.write(text)
+            
+            # Step 3: Small delay to ensure clipboard write completes
+            time.sleep(0.05)
+            
+            # Step 4: Simulate paste (may raise)
+            Injector.paste()
+            System.notify("Done!")
                 
         finally:
-            # Step 5: Always restore both clipboards
-            Clipboard.write_primary(original_primary or "")
-            Clipboard.write_clipboard(original_clipboard or "")
+            # Step 5: Always restore original clipboard
+            if original:
+                try:
+                    Clipboard.write(original)
+                except WhispasteError:
+                    pass  # Don't fail the whole operation if restore fails
